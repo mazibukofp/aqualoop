@@ -61,3 +61,12 @@ node_modules/
 # Private keys
 *.pem
 *.keyaqualoop/
+# AquaLoop database backups
+*.dump
+AquaLoop_import.sql
+
+# Frontend deployment artifacts
+frontend-deploy/dist/
+frontend-deploy/node_modules/
+frontend-deploy/.env
+frontend-deploy/.env.*
