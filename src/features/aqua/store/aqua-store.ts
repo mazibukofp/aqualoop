@@ -140,7 +140,10 @@ export const useAquaStore = create<AquaState>()(
         const s = get();
         const hid = s.householdId;
         const at = Date.now();
-        const aiResult = await parseCloudMessage(text);
+        const aiResult = await parseCloudMessage(
+          text,
+          s.data.settings.nvidiaCheck,
+        );
         const { data, message } = ingest(
           { ...s.data, clock: at },
           {

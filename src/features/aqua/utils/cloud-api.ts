@@ -186,16 +186,27 @@ export async function updateCloudOrderStatus(
 
   return data.order;
 }
-export async function parseCloudMessage(text: string): Promise<{
+
+export async function parseCloudMessage(
+  text: string,
+  nvidiaCheck = false,
+): Promise<{
   parsed: import("@/features/aqua/types/aqua").ParsedOrder;
   parser: string;
+  verification?: {
+    status: "agreed" | "disagreed" | "unavailable" | "disabled";
+    reason: string;
+  };
 }> {
   const response = await fetch(`${CLOUD_API_URL}/api/parse-order`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({
+      text,
+      nvidiaCheck,
+    }),
   });
 
   if (!response.ok) {
@@ -211,5 +222,6 @@ export async function parseCloudMessage(text: string): Promise<{
   return {
     parsed: data.parsed,
     parser: "Gemini",
+    verification: data.verification,
   };
 }

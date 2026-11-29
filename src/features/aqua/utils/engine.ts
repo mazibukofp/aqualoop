@@ -225,7 +225,14 @@ export function isDuplicate(data: AquaData, input: Inbound): boolean {
 export function processMessage(
   data: AquaData,
   input: Inbound,
-  given?: { parsed: ParsedOrder; parser: string },
+  given?: {
+    parsed: ParsedOrder;
+    parser: string;
+    verification?: {
+      status: "agreed" | "disagreed" | "unavailable" | "disabled";
+      reason: string;
+    };
+  },
 ): MessageResult {
   const parsed = given?.parsed ?? parseMessage(input.text);
   const parser = given?.parser ?? PARSER_NAME;
@@ -278,7 +285,15 @@ export function processMessage(
   if (parsed.intent === "unclear") rules.add("R2");
   if (parsed.intent === "cancel") rules.add("R3");
   if (parsed.intent === "complaint") rules.add("R9");
-  if (data.settings.nvidiaCheck && parsed.confidence < 0.6) rules.add("R11");
+  if (data.settings.nvidiaCheck) {
+    if (given?.parser === "Gemini") {
+      if (given.verification?.status !== "agreed") {
+        rules.add("R11");
+      }
+    } else if (parsed.confidence < 0.6) {
+      rules.add("R11");
+    }
+  }
 
   if (parsed.intent === "opt_out")
     return result(rules.size > 0 ? "owner" : "opted_out", empty);
@@ -579,7 +594,14 @@ export function applyResult(
 export function ingest(
   src: AquaData,
   input: Inbound,
-  given?: { parsed: ParsedOrder; parser: string },
+  given?: {
+    parsed: ParsedOrder;
+    parser: string;
+    verification?: {
+      status: "agreed" | "disagreed" | "unavailable" | "disabled";
+      reason: string;
+    };
+  },
   cloudReview = false,
 ): { data: AquaData; message: ChatMessage } {
   const d = clone(src);
