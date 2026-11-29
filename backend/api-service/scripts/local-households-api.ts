@@ -584,45 +584,6 @@ app.post("/api/parse-order", async (c) => {
 });
 
 
-    if (!response.text) {
-      throw new Error("Empty Gemini response");
-    }
-
-    const parsed = geminiOrderSchema.safeParse(JSON.parse(response.text));
-
-    if (!parsed.success) {
-      return c.json(
-        {
-          success: false,
-          error: "Invalid AI order structure",
-        },
-        502,
-      );
-    }
-
-    return c.json({
-      success: true,
-      parser: "Gemini",
-      parsed: {
-        ...parsed.data,
-        transcript: input.data.text,
-      },
-    });
-  } catch (error) {
-    console.error(
-      "Gemini parsing failed:",
-      error instanceof Error ? error.name : "UnknownError",
-    );
-
-    return c.json(
-      {
-        success: false,
-        error: "AI order processing unavailable",
-      },
-      502,
-    );
-  }
-});
 
 const reviewSchema = z
   .object({
