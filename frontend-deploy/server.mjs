@@ -1,4 +1,5 @@
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import { GoogleAuth } from "google-auth-library";
 import path from "node:path";
 
@@ -15,9 +16,46 @@ const client = await auth.getIdTokenClient(backend);
 
 app.disable("x-powered-by");
 
+// Trust the immediate Cloud Run proxy.
+app.set("trust proxy", 1);
+
+// General API rate limit.
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Too many requests. Please try again shortly.",
+  },
+});
+
+// Stricter limit for AI processing.
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "AI request limit reached. Please wait one minute.",
+  },
+});
+
+// Limit simultaneous AI requests per instance.
+let activeAIRequests = 0;
+const maxConcurrentAIRequests = 3;
+
+app.use("/backend", apiLimiter);
+
+app.use(["/backend/api/parse-order", "/backend/api/transcribe"], aiLimiter);
+
 app.use("/backend", express.json({ limit: "10mb" }));
 
 app.use("/backend", async (req, res) => {
+  let aiSlotAcquired = false;
+
   try {
     const allowed = [
       ["GET", /^\/api\/households$/],
@@ -41,6 +79,21 @@ app.use("/backend", async (req, res) => {
       });
     }
 
+    const isAIRequest =
+      req.path === "/api/parse-order" || req.path === "/api/transcribe";
+
+    if (isAIRequest) {
+      if (activeAIRequests >= maxConcurrentAIRequests) {
+        return res.status(429).json({
+          success: false,
+          error: "AI service is busy. Please try again shortly.",
+        });
+      }
+
+      activeAIRequests++;
+      aiSlotAcquired = true;
+    }
+
     const response = await client.request({
       url: `${backend}${req.path}`,
       method: req.method,
@@ -58,6 +111,10 @@ app.use("/backend", async (req, res) => {
       success: false,
       error: "Backend service unavailable",
     });
+  } finally {
+    if (aiSlotAcquired) {
+      activeAIRequests--;
+    }
   }
 });
 
